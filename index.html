@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>201食堂 · 档口检索</title>
+    <title>201食堂菜品检索</title>
     <style>
         * {
             box-sizing: border-box;
@@ -101,6 +101,20 @@
             background: #e2e8f0;
             color: #1e293b;
         }
+        .sort-select {
+            border: 1px solid #dce3ec;
+            background: #ffffff;
+            border-radius: 40px;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            color: #1f2a3f;
+            outline: none;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .sort-select:focus {
+            border-color: #f97316;
+        }
         .stats {
             background: #ffffff;
             border-radius: 30px;
@@ -125,7 +139,7 @@
         table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 500px;
+            min-width: 560px;
             font-size: 0.85rem;
         }
         th {
@@ -151,6 +165,12 @@
         }
         tr:hover td {
             background-color: #fff9f2;
+        }
+        .index {
+            color: #7c8ba0;
+            font-weight: 600;
+            font-size: 0.8rem;
+            white-space: nowrap;
         }
         .stall-badge {
             background: #e6edf6;
@@ -216,16 +236,21 @@
 <body>
 <div class="container">
     <h1>
-        🍚 201食堂菜谱检索器
-        <small>八号·七号·六号·五号·四号·三号·二号·一号·套餐</small>
+        🍚 201食堂菜品检索器
+        <small>1号·2号·3号·4号·5号·6号·7号·8号</small>
     </h1>
     <div class="sub">
-        🔍 输入原料名称（例如 “土豆”、“鸡蛋”、“鸡肉”、“豆腐” ）快速查看哪些档口在制作，以及规格和补贴价。
+        🔍 输入原料名称（例如 “土豆”、“鸡蛋”）快速查看哪些档口在制作，以及规格和补贴价；可按档口检索后按价格排序。
     </div>
 
     <div class="search-panel">
         <span class="search-icon">🔎</span>
         <input class="search-box" type="text" id="searchInput" placeholder="例：土豆 或 牛肉 或 鸡蛋 ..." autofocus>
+        <select class="sort-select" id="sortSelect" aria-label="价格排序">
+            <option value="default">默认排序</option>
+            <option value="priceAsc">价格从低到高</option>
+            <option value="priceDesc">价格从高到低</option>
+        </select>
         <button class="clear-btn" id="clearBtn">✖ 清空</button>
         <span class="stats" id="resultCount">加载菜谱…</span>
     </div>
@@ -234,6 +259,7 @@
         <table id="resultTable">
             <thead>
                 <tr>
+                    <th>序号</th>
                     <th>品名</th>
                     <th>所属档口</th>
                     <th>补贴价 (元)</th>
@@ -242,7 +268,7 @@
                 </tr>
             </thead>
             <tbody id="tableBody">
-                <tr><td colspan="5" style="text-align:center; padding:30px;">⏳ 正在读取菜单数据…</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:30px;">⏳ 正在读取菜单数据…</td></tr>
             </tbody>
         </table>
     </div>
@@ -260,8 +286,10 @@
     const searchInput = document.getElementById('searchInput');
     const clearBtn = document.getElementById('clearBtn');
     const resultSpan = document.getElementById('resultCount');
+    const sortSelect = document.getElementById('sortSelect');
 
     let dishes = [];
+    let currentSort = 'default';
 
     function loadMenu() {
         fetch(CSV_FILE_URL)
@@ -291,7 +319,7 @@
             })
             .catch(err => {
                 console.error(err);
-                tbody.innerHTML = '<tr><td colspan="5" style="color:red; text-align:center; padding:30px;">❌ 加载失败，请检查文件 menu.csv 是否存在</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="color:red; text-align:center; padding:30px;">❌ 加载失败，请检查文件 menu.csv 是否存在</td></tr>';
                 resultSpan.innerHTML = '加载失败';
             });
     }
@@ -299,8 +327,9 @@
     function renderDishes(filterText) {
         const term = filterText.trim().toLowerCase();
         let filtered;
+
         if (term === '') {
-            filtered = dishes;
+            filtered = [...dishes];
         } else {
             filtered = dishes.filter(d => {
                 // 品名
@@ -314,17 +343,26 @@
                 return nameMatch || stallMatch || priceMatch;
             });
         }
+
+        // 价格排序：在检索/按档口筛选结果基础上排序
+        if (currentSort === 'priceAsc') {
+            filtered.sort((a, b) => a[2] - b[2]);
+        } else if (currentSort === 'priceDesc') {
+            filtered.sort((a, b) => b[2] - a[2]);
+        }
+
         resultSpan.innerHTML = `共 <strong>${filtered.length}</strong> 项`;
 
         if (filtered.length === 0) {
-            tbody.innerHTML = `<tr class="empty-row"><td colspan="5">🥲 没有 “${filterText}” 相关菜品</td></tr>`;
+            tbody.innerHTML = `<tr class="empty-row"><td colspan="6">🥲 没有 “${filterText}” 相关菜品</td></tr>`;
             return;
         }
 
         let html = '';
-        filtered.forEach(d => {
+        filtered.forEach((d, idx) => {
             const [name, stall, price, weight, unit] = d;
             html += `<tr>
+                <td><span class="index">${idx + 1}</span></td>
                 <td><strong>${name}</strong></td>
                 <td><span class="stall-badge" title="${stall}">${stall}</span></td>
                 <td><span class="price">¥${price.toFixed(2)}</span></td>
@@ -338,6 +376,12 @@
     loadMenu();
 
     searchInput.addEventListener('input', (e) => renderDishes(e.target.value));
+
+    sortSelect.addEventListener('change', (e) => {
+        currentSort = e.target.value;
+        renderDishes(searchInput.value);
+    });
+
     clearBtn.addEventListener('click', () => {
         searchInput.value = '';
         renderDishes('');
